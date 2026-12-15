@@ -2,6 +2,7 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Aplikasi Rekapan & Meter Koin Mainan</title>
   <style>
     :root {
@@ -166,20 +167,20 @@
           <h3>Kasir 2: RISKA</h3>
           <div class="form-group">
             <label>Jumlah Awal Koin</label>
-            <input type="number" id="kikiAwal" value="110" oninput="hitungOtomatis()">
+            <input type="number" id="riskaAwal" value="110" oninput="hitungOtomatis()">
           </div>
           <div class="form-group">
             <label>Jumlah Koin Terjual</label>
-            <input type="number" id="kikiTerjual" placeholder="0" oninput="hitungOtomatis()">
+            <input type="number" id="riskaTerjual" placeholder="0" oninput="hitungOtomatis()">
           </div>
           <div class="form-group">
             <label>Jumlah Koin Fisik (Sisa Nyata)</label>
-            <input type="number" id="kikiFisik" placeholder="0" oninput="hitungOtomatis()">
+            <input type="number" id="riskaFisik" placeholder="0" oninput="hitungOtomatis()">
           </div>
           <div class="calc-preview">
-            Uang Terjual: <span id="kikiUang">Rp 0</span><br>
-            Sisa Seharusnya: <span id="kikiSisa">110</span> koin<br>
-            Selisih Koin Hilang: <span id="kikiSelisih">0</span> koin
+            Uang Terjual: <span id="riskaUang">Rp 0</span><br>
+            Sisa Seharusnya: <span id="riskaSisa">110</span> koin<br>
+            Selisih Koin Hilang: <span id="riskaSelisih">0</span> koin
           </div>
         </div>
       </div>
@@ -252,6 +253,9 @@
 </div>
 
 <script>
+  // URL Web App Google Apps Script Anda
+  const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbwavPuYJ8cz4QCFeUusuLhDx_wv_PG8hF6guwBhde4NiDbCxAbKX1GcXg1MEyAtFf7x/exec";
+
   let unitList = [];
 
   window.onload = function() {
@@ -277,8 +281,15 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
-  function loadData() {
-    google.script.run.withSuccessHandler(res => {
+  async function loadData() {
+    try {
+      const response = await fetch(`${WEB_APP_URL}?action=getInitialData`);
+      const res = await response.json();
+
+      if (res.status === 'error') {
+        throw new Error(res.message);
+      }
+
       document.getElementById('headerTotalSemua').textContent = res.totalSemua ? 'Rp ' + res.totalSemua : '-';
       
       // Render Riwayat Coin
@@ -316,12 +327,17 @@
       } else {
         tbodyMeter.innerHTML = '<tr><td colspan="4" style="text-align:center;">Unit tidak ditemukan di kolom A sheet METER COIN.</td></tr>';
       }
-    }).getInitialData();
+    } catch (err) {
+      document.getElementById('headerTotalSemua').textContent = 'Gagal Memuat';
+      document.getElementById('recentCoinBody').innerHTML = `<tr><td colspan="9" style="text-align:center; color:#dc2626;">Gagal terhubung ke Sheet: ${err.message}</td></tr>`;
+      showAlert('Gagal memuat data dari Sheet. Pastikan doGet(e) di Apps Script mengembalikan JSON.', true);
+    }
   }
 
   function hitungOtomatis() {
     const harga = Number(document.getElementById('coinHarga').value) || 2000;
 
+    // Kasir 1: RISNA
     const rAwal = Number(document.getElementById('risnaAwal').value) || 0;
     const rTerjual = Number(document.getElementById('risnaTerjual').value) || 0;
     const rFisik = Number(document.getElementById('risnaFisik').value) || 0;
@@ -335,16 +351,17 @@
     rSelEl.textContent = rSelisih;
     rSelEl.className = rSelisih !== 0 ? 'selisih-warn' : 'selisih-ok';
 
+    // Kasir 2: RISKA (ID input: riskaAwal, riskaTerjual, riskaFisik)
     const kAwal = Number(document.getElementById('riskaAwal').value) || 0;
     const kTerjual = Number(document.getElementById('riskaTerjual').value) || 0;
-    const kFisik = Number(document.getElementById('rsiakFisik').value) || 0;
+    const kFisik = Number(document.getElementById('riskaFisik').value) || 0;
     const kUang = kTerjual * harga;
     const kSisa = kAwal - kTerjual;
     const kSelisih = kSisa - kFisik;
 
     document.getElementById('riskaUang').textContent = 'Rp ' + kUang.toLocaleString('id-ID');
     document.getElementById('riskaSisa').textContent = kSisa;
-    const kSelEl = document.getElementById('kikiSelisih');
+    const kSelEl = document.getElementById('riskaSelisih');
     kSelEl.textContent = kSelisih;
     kSelEl.className = kSelisih !== 0 ? 'selisih-warn' : 'selisih-ok';
 
@@ -360,7 +377,7 @@
     }
   }
 
-  function submitCoin() {
+  async function submitCoin() {
     const tanggal = document.getElementById('coinTanggal').value;
     const penghitung = document.getElementById('coinPenghitung').value.trim();
     if (!tanggal || !penghitung) {
@@ -373,6 +390,7 @@
     btn.textContent = 'Menyimpan...';
 
     const payload = {
+      action: 'simpanHitunganCoin',
       tanggal: tanggal,
       harga: document.getElementById('coinHarga').value,
       penghitung: penghitung,
@@ -381,29 +399,33 @@
         terjual: document.getElementById('risnaTerjual').value,
         fisik: document.getElementById('risnaFisik').value
       },
-      kiki: {
+      riska: {
         awal: document.getElementById('riskaAwal').value,
         terjual: document.getElementById('riskaTerjual').value,
         fisik: document.getElementById('riskaFisik').value
       }
     };
 
-    google.script.run
-      .withSuccessHandler(res => {
-        btn.disabled = false;
-        btn.textContent = 'Simpan ke Sheet HITUNGAN COIN';
-        showAlert(res.message);
-        loadData();
-      })
-      .withFailureHandler(err => {
-        btn.disabled = false;
-        btn.textContent = 'Simpan ke Sheet HITUNGAN COIN';
-        showAlert('Gagal menyimpan: ' + err.message, true);
-      })
-      .simpanHitunganCoin(payload);
+    try {
+      const response = await fetch(WEB_APP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const res = await response.json();
+      if (res.status === 'error') throw new Error(res.message);
+
+      showAlert(res.message || 'Data Hitungan Coin berhasil disimpan!');
+      loadData();
+    } catch (err) {
+      showAlert('Gagal menyimpan: ' + err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Simpan ke Sheet HITUNGAN COIN';
+    }
   }
 
-  function submitMeter() {
+  async function submitMeter() {
     const tanggal = document.getElementById('meterTanggal').value;
     if (!tanggal) {
       showAlert('Harap pilih Tanggal Meteran terlebih dahulu.', true);
@@ -422,18 +444,26 @@
     btn.disabled = true;
     btn.textContent = 'Menyimpan...';
 
-    google.script.run
-      .withSuccessHandler(res => {
-        btn.disabled = false;
-        btn.textContent = 'Simpan ke Sheet METER COIN';
-        showAlert(res.message);
-      })
-      .withFailureHandler(err => {
-        btn.disabled = false;
-        btn.textContent = 'Simpan ke Sheet METER COIN';
-        showAlert('Gagal menyimpan: ' + err.message, true);
-      })
-      .simpanMeterCoin({ tanggal: tanggal, items: items });
+    try {
+      const response = await fetch(WEB_APP_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'simpanMeterCoin',
+          tanggal: tanggal,
+          items: items
+        })
+      });
+      const res = await response.json();
+      if (res.status === 'error') throw new Error(res.message);
+
+      showAlert(res.message || 'Data Meter Coin berhasil disimpan!');
+    } catch (err) {
+      showAlert('Gagal menyimpan: ' + err.message, true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Simpan ke Sheet METER COIN';
+    }
   }
 </script>
 </body>
