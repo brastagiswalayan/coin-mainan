@@ -161,9 +161,9 @@
           </div>
         </div>
 
-        <!-- KASIR KIKI -->
+        <!-- KASIR RISKA -->
         <div class="kasir-box">
-          <h3>Kasir 2: KIKI</h3>
+          <h3>Kasir 2: RISKA</h3>
           <div class="form-group">
             <label>Jumlah Awal Koin</label>
             <input type="number" id="kikiAwal" value="110" oninput="hitungOtomatis()">
@@ -335,15 +335,15 @@
     rSelEl.textContent = rSelisih;
     rSelEl.className = rSelisih !== 0 ? 'selisih-warn' : 'selisih-ok';
 
-    const kAwal = Number(document.getElementById('kikiAwal').value) || 0;
-    const kTerjual = Number(document.getElementById('kikiTerjual').value) || 0;
-    const kFisik = Number(document.getElementById('kikiFisik').value) || 0;
+    const kAwal = Number(document.getElementById('riskaAwal').value) || 0;
+    const kTerjual = Number(document.getElementById('riskaTerjual').value) || 0;
+    const kFisik = Number(document.getElementById('rsiakFisik').value) || 0;
     const kUang = kTerjual * harga;
     const kSisa = kAwal - kTerjual;
     const kSelisih = kSisa - kFisik;
 
-    document.getElementById('kikiUang').textContent = 'Rp ' + kUang.toLocaleString('id-ID');
-    document.getElementById('kikiSisa').textContent = kSisa;
+    document.getElementById('riskaUang').textContent = 'Rp ' + kUang.toLocaleString('id-ID');
+    document.getElementById('riskaSisa').textContent = kSisa;
     const kSelEl = document.getElementById('kikiSelisih');
     kSelEl.textContent = kSelisih;
     kSelEl.className = kSelisih !== 0 ? 'selisih-warn' : 'selisih-ok';
@@ -382,9 +382,9 @@
         fisik: document.getElementById('risnaFisik').value
       },
       kiki: {
-        awal: document.getElementById('kikiAwal').value,
-        terjual: document.getElementById('kikiTerjual').value,
-        fisik: document.getElementById('kikiFisik').value
+        awal: document.getElementById('riskaAwal').value,
+        terjual: document.getElementById('riskaTerjual').value,
+        fisik: document.getElementById('riskaFisik').value
       }
     };
 
