@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Aplikasi Rekapan & Meter Koin Mainan</title>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #2563eb;
+      --accent: #f59e0b;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --success: #16a34a;
+      --danger: #dc2626;
+    }
+    * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
+    .container { max-width: 900px; margin: 0 auto; }
+    .header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-light));
+      color: #fff; padding: 20px; border-radius: 12px; margin-bottom: 16px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    }
+    .header h1 { margin: 0; font-size: 1.35rem; }
+    .header p { margin: 4px 0 0; font-size: 0.9rem; opacity: 0.9; }
+    .badge-total {
+      background: rgba(255,255,255,0.15); padding: 10px 16px; border-radius: 8px;
+      text-align: right; border: 1px solid rgba(255,255,255,0.3);
+    }
+    .badge-total small { display: block; font-size: 0.75rem; opacity: 0.85; }
+    .badge-total strong { font-size: 1.2rem; color: #fde047; }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab-btn {
+      flex: 1; padding: 12px; border: none; border-radius: 8px; font-weight: 600;
+      cursor: pointer; background: #e2e8f0; color: var(--text); transition: 0.2s;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; }
+
+    .card {
+      background: var(--card); border-radius: 12px; padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin-bottom: 16px;
+    }
+    .section-title {
+      font-size: 1.05rem; font-weight: 700; margin: 0 0 14px;
+      padding-bottom: 8px; border-bottom: 2px solid var(--bg); color: var(--primary);
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+    @media (max-width: 680px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+    .kasir-box {
+      border: 1px solid var(--border); border-radius: 10px; padding: 14px; background: #f8fafc;
+    }
+    .kasir-box h3 { margin: 0 0 12px; font-size: 1rem; color: var(--primary); }
+    .form-group { margin-bottom: 10px; }
+    label { display: block; font-size: 0.82rem; font-weight: 600; margin-bottom: 4px; color: var(--muted); }
+    input, select {
+      width: 100%; padding: 9px 11px; border: 1px solid var(--border);
+      border-radius: 6px; font-size: 0.95rem; background: #fff;
+    }
+    input:focus { outline: none; border-color: var(--primary-light); }
+
+    .calc-preview {
+      margin-top: 10px; padding: 10px; background: #eff6ff; border-radius: 6px;
+      font-size: 0.85rem; line-height: 1.6;
+    }
+    .calc-preview span { font-weight: 700; color: var(--primary); }
+    .selisih-warn { color: var(--danger) !important; }
+    .selisih-ok { color: var(--success) !important; }
+
+    .summary-bar {
+      background: #fefce8; border: 1px solid #fde047; padding: 14px;
+      border-radius: 8px; margin-top: 16px; display: flex; justify-content: space-between;
+      align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    .summary-bar strong { font-size: 1.2rem; color: var(--primary); }
+
+    .btn-submit {
+      width: 100%; padding: 13px; border: none; border-radius: 8px;
+      background: var(--success); color: #fff; font-size: 1rem; font-weight: 700;
+      cursor: pointer; margin-top: 14px;
+    }
+    .btn-submit:disabled { background: #94a3b8; cursor: not-allowed; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #f8fafc; color: var(--primary); }
+    .meter-input { width: 100%; min-width: 75px; padding: 6px 8px; }
+
+    .alert {
+      padding: 12px 16px; border-radius: 8px; margin-bottom: 14px; display: none; font-weight: 600;
+    }
+    .alert.success { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .alert.error { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div>
+      <h1>REKAPAN KOIN MAINAN BRASTAGI</h1>
+      <p>Input Otomatis ke Sheet HITUNGAN COIN & METER COIN</p>
+    </div>
+    <div class="badge-total">
+      <small>TOTAL UANG SEMUA (SHEET)</small>
+      <strong id="headerTotalSemua">Memuat...</strong>
+    </div>
+  </div>
+
+  <div id="alertBox" class="alert"></div>
+
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('coin', this)">1. Hitungan Coin Harian</button>
+    <button class="tab-btn" onclick="switchTab('meter', this)">2. Meter Coin (Per Unit)</button>
+  </div>
+
+  <!-- TAB 1: HITUNGAN COIN -->
+  <div id="tab-coin">
+    <div class="card">
+      <h2 class="section-title">Input Penjualan Koin Harian</h2>
+      <div class="grid-3">
+        <div class="form-group">
+          <label>Tanggal</label>
+          <input type="date" id="coinTanggal" required>
+        </div>
+        <div class="form-group">
+          <label>Harga per Koin (Rp)</label>
+          <input type="number" id="coinHarga" value="2000" oninput="hitungOtomatis()">
+        </div>
+        <div class="form-group">
+          <label>Dihitung Oleh</label>
+          <input type="text" id="coinPenghitung" placeholder="Contoh: ARUL / SIGIT" required>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:12px;">
+        <!-- KASIR RISNA -->
+        <div class="kasir-box">
+          <h3>Kasir 1: RISNA</h3>
+          <div class="form-group">
+            <label>Jumlah Awal Koin</label>
+            <input type="number" id="risnaAwal" value="110" oninput="hitungOtomatis()">
+          </div>
+          <div class="form-group">
+            <label>Jumlah Koin Terjual</label>
+            <input type="number" id="risnaTerjual" placeholder="0" oninput="hitungOtomatis()">
+          </div>
+          <div class="form-group">
+            <label>Jumlah Koin Fisik (Sisa Nyata)</label>
+            <input type="number" id="risnaFisik" placeholder="0" oninput="hitungOtomatis()">
+          </div>
+          <div class="calc-preview">
+            Uang Terjual: <span id="risnaUang">Rp 0</span><br>
+            Sisa Seharusnya: <span id="risnaSisa">110</span> koin<br>
+            Selisih Koin Hilang: <span id="risnaSelisih">0</span> koin
+          </div>
+        </div>
+
+        <!-- KASIR KIKI -->
+        <div class="kasir-box">
+          <h3>Kasir 2: KIKI</h3>
+          <div class="form-group">
+            <label>Jumlah Awal Koin</label>
+            <input type="number" id="kikiAwal" value="110" oninput="hitungOtomatis()">
+          </div>
+          <div class="form-group">
+            <label>Jumlah Koin Terjual</label>
+            <input type="number" id="kikiTerjual" placeholder="0" oninput="hitungOtomatis()">
+          </div>
+          <div class="form-group">
+            <label>Jumlah Koin Fisik (Sisa Nyata)</label>
+            <input type="number" id="kikiFisik" placeholder="0" oninput="hitungOtomatis()">
+          </div>
+          <div class="calc-preview">
+            Uang Terjual: <span id="kikiUang">Rp 0</span><br>
+            Sisa Seharusnya: <span id="kikiSisa">110</span> koin<br>
+            Selisih Koin Hilang: <span id="kikiSelisih">0</span> koin
+          </div>
+        </div>
+      </div>
+
+      <div class="summary-bar">
+        <div>
+          <small style="color:var(--muted); display:block;">TOTAL KOIN TERJUAL HARI INI</small>
+          <strong id="totalKoinHari">0 Koin</strong>
+        </div>
+        <div style="text-align:right;">
+          <small style="color:var(--muted); display:block;">TOTAL UANG PER HARI</small>
+          <strong id="totalUangHari">Rp 0</strong>
+        </div>
+      </div>
+
+      <button class="btn-submit" id="btnSimpanCoin" onclick="submitCoin()">Simpan ke Sheet HITUNGAN COIN</button>
+    </div>
+
+    <div class="card">
+      <h2 class="section-title">Riwayat Input Terakhir</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Tanggal</th>
+              <th>Kasir</th>
+              <th>Awal</th>
+              <th>Terjual</th>
+              <th>Uang</th>
+              <th>Sisa</th>
+              <th>Fisik</th>
+              <th>Selisih</th>
+              <th>Oleh</th>
+            </tr>
+          </thead>
+          <tbody id="recentCoinBody">
+            <tr><td colspan="9" style="text-align:center;">Memuat data...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: METER COIN -->
+  <div id="tab-meter" class="hidden">
+    <div class="card">
+      <h2 class="section-title">Input Meteran Unit Mesin</h2>
+      <div class="form-group" style="max-width:260px;">
+        <label>Tanggal Meteran</label>
+        <input type="date" id="meterTanggal" required>
+      </div>
+      <div style="overflow-x:auto; margin-top:12px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Nomor Unit</th>
+              <th>Meter Awal</th>
+              <th>Meter Akhir</th>
+              <th>Selisih / Koin</th>
+            </tr>
+          </thead>
+          <tbody id="meterUnitBody">
+            <tr><td colspan="4" style="text-align:center;">Memuat daftar unit...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <button class="btn-submit" id="btnSimpanMeter" onclick="submitMeter()">Simpan ke Sheet METER COIN</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let unitList = [];
+
+  window.onload = function() {
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('coinTanggal').value = today;
+    document.getElementById('meterTanggal').value = today;
+    hitungOtomatis();
+    loadData();
+  };
+
+  function switchTab(tab, btn) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-coin').classList.toggle('hidden', tab !== 'coin');
+    document.getElementById('tab-meter').classList.toggle('hidden', tab !== 'meter');
+  }
+
+  function showAlert(msg, isError = false) {
+    const box = document.getElementById('alertBox');
+    box.textContent = msg;
+    box.className = 'alert ' + (isError ? 'error' : 'success');
+    box.style.display = 'block';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function loadData() {
+    google.script.run.withSuccessHandler(res => {
+      document.getElementById('headerTotalSemua').textContent = res.totalSemua ? 'Rp ' + res.totalSemua : '-';
+      
+      // Render Riwayat Coin
+      const tbodyCoin = document.getElementById('recentCoinBody');
+      if (res.recentCoins && res.recentCoins.length > 0) {
+        tbodyCoin.innerHTML = res.recentCoins.map(r => `
+          <tr>
+            <td>${r.tanggal}</td>
+            <td><strong>${r.kasir}</strong></td>
+            <td>${r.awal}</td>
+            <td>${r.terjual}</td>
+            <td>Rp ${r.uang}</td>
+            <td>${r.sisa}</td>
+            <td>${r.fisik}</td>
+            <td>${r.selisih}</td>
+            <td>${r.penghitung}</td>
+          </tr>
+        `).join('');
+      } else {
+        tbodyCoin.innerHTML = '<tr><td colspan="9" style="text-align:center;">Belum ada data.</td></tr>';
+      }
+
+      // Render Daftar Unit Meter Coin
+      unitList = res.units || [];
+      const tbodyMeter = document.getElementById('meterUnitBody');
+      if (unitList.length > 0) {
+        tbodyMeter.innerHTML = unitList.map((u, i) => `
+          <tr>
+            <td><strong>${u.unit}</strong></td>
+            <td><input type="number" class="meter-input" id="m_awal_${i}" oninput="calcMeterRow(${i})" placeholder="0"></td>
+            <td><input type="number" class="meter-input" id="m_akhir_${i}" oninput="calcMeterRow(${i})" placeholder="0"></td>
+            <td><input type="number" class="meter-input" id="m_selisih_${i}" placeholder="Otomatis"></td>
+          </tr>
+        `).join('');
+      } else {
+        tbodyMeter.innerHTML = '<tr><td colspan="4" style="text-align:center;">Unit tidak ditemukan di kolom A sheet METER COIN.</td></tr>';
+      }
+    }).getInitialData();
+  }
+
+  function hitungOtomatis() {
+    const harga = Number(document.getElementById('coinHarga').value) || 2000;
+
+    const rAwal = Number(document.getElementById('risnaAwal').value) || 0;
+    const rTerjual = Number(document.getElementById('risnaTerjual').value) || 0;
+    const rFisik = Number(document.getElementById('risnaFisik').value) || 0;
+    const rUang = rTerjual * harga;
+    const rSisa = rAwal - rTerjual;
+    const rSelisih = rSisa - rFisik;
+
+    document.getElementById('risnaUang').textContent = 'Rp ' + rUang.toLocaleString('id-ID');
+    document.getElementById('risnaSisa').textContent = rSisa;
+    const rSelEl = document.getElementById('risnaSelisih');
+    rSelEl.textContent = rSelisih;
+    rSelEl.className = rSelisih !== 0 ? 'selisih-warn' : 'selisih-ok';
+
+    const kAwal = Number(document.getElementById('kikiAwal').value) || 0;
+    const kTerjual = Number(document.getElementById('kikiTerjual').value) || 0;
+    const kFisik = Number(document.getElementById('kikiFisik').value) || 0;
+    const kUang = kTerjual * harga;
+    const kSisa = kAwal - kTerjual;
+    const kSelisih = kSisa - kFisik;
+
+    document.getElementById('kikiUang').textContent = 'Rp ' + kUang.toLocaleString('id-ID');
+    document.getElementById('kikiSisa').textContent = kSisa;
+    const kSelEl = document.getElementById('kikiSelisih');
+    kSelEl.textContent = kSelisih;
+    kSelEl.className = kSelisih !== 0 ? 'selisih-warn' : 'selisih-ok';
+
+    document.getElementById('totalKoinHari').textContent = (rTerjual + kTerjual) + ' Koin';
+    document.getElementById('totalUangHari').textContent = 'Rp ' + (rUang + kUang).toLocaleString('id-ID');
+  }
+
+  function calcMeterRow(idx) {
+    const awal = document.getElementById('m_awal_' + idx).value;
+    const akhir = document.getElementById('m_akhir_' + idx).value;
+    if (awal !== '' && akhir !== '') {
+      document.getElementById('m_selisih_' + idx).value = Number(akhir) - Number(awal);
+    }
+  }
+
+  function submitCoin() {
+    const tanggal = document.getElementById('coinTanggal').value;
+    const penghitung = document.getElementById('coinPenghitung').value.trim();
+    if (!tanggal || !penghitung) {
+      showAlert('Harap isi Tanggal dan Nama Penghitung terlebih dahulu.', true);
+      return;
+    }
+
+    const btn = document.getElementById('btnSimpanCoin');
+    btn.disabled = true;
+    btn.textContent = 'Menyimpan...';
+
+    const payload = {
+      tanggal: tanggal,
+      harga: document.getElementById('coinHarga').value,
+      penghitung: penghitung,
+      risna: {
+        awal: document.getElementById('risnaAwal').value,
+        terjual: document.getElementById('risnaTerjual').value,
+        fisik: document.getElementById('risnaFisik').value
+      },
+      kiki: {
+        awal: document.getElementById('kikiAwal').value,
+        terjual: document.getElementById('kikiTerjual').value,
+        fisik: document.getElementById('kikiFisik').value
+      }
+    };
+
+    google.script.run
+      .withSuccessHandler(res => {
+        btn.disabled = false;
+        btn.textContent = 'Simpan ke Sheet HITUNGAN COIN';
+        showAlert(res.message);
+        loadData();
+      })
+      .withFailureHandler(err => {
+        btn.disabled = false;
+        btn.textContent = 'Simpan ke Sheet HITUNGAN COIN';
+        showAlert('Gagal menyimpan: ' + err.message, true);
+      })
+      .simpanHitunganCoin(payload);
+  }
+
+  function submitMeter() {
+    const tanggal = document.getElementById('meterTanggal').value;
+    if (!tanggal) {
+      showAlert('Harap pilih Tanggal Meteran terlebih dahulu.', true);
+      return;
+    }
+
+    const items = unitList.map((u, i) => ({
+      row: u.row,
+      unit: u.unit,
+      col1: document.getElementById('m_awal_' + i).value,
+      col2: document.getElementById('m_akhir_' + i).value,
+      col3: document.getElementById('m_selisih_' + i).value
+    }));
+
+    const btn = document.getElementById('btnSimpanMeter');
+    btn.disabled = true;
+    btn.textContent = 'Menyimpan...';
+
+    google.script.run
+      .withSuccessHandler(res => {
+        btn.disabled = false;
+        btn.textContent = 'Simpan ke Sheet METER COIN';
+        showAlert(res.message);
+      })
+      .withFailureHandler(err => {
+        btn.disabled = false;
+        btn.textContent = 'Simpan ke Sheet METER COIN';
+        showAlert('Gagal menyimpan: ' + err.message, true);
+      })
+      .simpanMeterCoin({ tanggal: tanggal, items: items });
+  }
+</script>
+</body>
+</html>
