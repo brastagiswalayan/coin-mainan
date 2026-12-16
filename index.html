@@ -153,8 +153,8 @@
           <input type="number" id="coinHarga" value="2000" oninput="hitungOtomatis()">
         </div>
         <div class="form-group">
-          <label>Jumlah Awal Koin</label>
-          <input type="number" id="kasirAwal" value="110" oninput="hitungOtomatis()">
+          <label>Jumlah Awal Koin (Otomatis Terupdate)</label>
+          <input type="number" id="kasirAwal" value="0" oninput="hitungOtomatis()">
         </div>
         <div class="form-group">
           <label>Jumlah Koin Terjual</label>
@@ -169,31 +169,37 @@
       <div class="calc-preview">
         Kasir Dipilih: <span id="labelKasirPreview">RISNA</span><br>
         Uang Terjual: <span id="kasirUang">Rp 0</span><br>
-        Sisa Seharusnya: <span id="kasirSisa">110</span> koin<br>
+        Sisa Seharusnya: <span id="kasirSisa">0</span> koin<br>
         Selisih Koin Hilang: <span id="kasirSelisih">0</span> koin
       </div>
 
       <button class="btn-submit" id="btnSimpanCoin" onclick="submitPerKasir()">Simpan Data Kasir ke Sheet</button>
     </div>
 
-    <!-- KARTU INPUT KOIN AWAL KEESOKAN HARINYA -->
+    <!-- KARTU INPUT KOIN AWAL PER KASIR (BISA SATU PER SATU) -->
     <div class="card">
-      <h2 class="section-title">Atur Koin Awal untuk Keesokan Harinya</h2>
+      <h2 class="section-title">Input Koin Awal per Kasir (Satu per Satu)</h2>
+      <div class="info-pill">
+        Bisa diinput terpisah: misal jam 9 malam input RISKA dulu, lalu 1 jam kemudian input RISNA di tanggal yang sama.
+      </div>
       <div class="grid-3">
         <div class="form-group">
-          <label>Tanggal Berikutnya</label>
-          <input type="date" id="besokTanggal" required>
+          <label>Tanggal Koin Awal</label>
+          <input type="date" id="besokTanggal" onchange="prefillAwalKasir()" required>
         </div>
         <div class="form-group">
-          <label>Koin Awal RISNA</label>
-          <input type="number" id="besokAwalRisna" value="110">
+          <label>Pilih Kasir</label>
+          <select id="besokPilihKasir" onchange="prefillAwalKasir()">
+            <option value="RISKA">Kasir 2: RISKA</option>
+            <option value="RISNA">Kasir 1: RISNA</option>
+          </select>
         </div>
         <div class="form-group">
-          <label>Koin Awal RISKA</label>
-          <input type="number" id="besokAwalRiska" value="110">
+          <label>Jumlah Koin Awal</label>
+          <input type="number" id="besokAwalNilai" placeholder="Contoh: 72 atau 80" required>
         </div>
       </div>
-      <button class="btn-secondary" id="btnSimpanBesok" onclick="submitAwalBesok()">Simpan Koin Awal Tanggal Berikutnya</button>
+      <button class="btn-secondary" id="btnSimpanBesok" onclick="submitAwalBesok()">Simpan Koin Awal Kasir</button>
     </div>
 
     <!-- RIWAYAT INPUT TERAKHIR -->
@@ -319,6 +325,7 @@
 
       renderRecentCoins();
       prefillKasirDariRiwayat();
+      prefillAwalKasir();
 
       unitList = res.units || [];
       renderMeterTable(res.meterRows || [], res.prevDateLabel || '-');
@@ -349,18 +356,31 @@
     }
   }
 
+  // Otomatis update Jumlah Awal Koin sesuai tanggal & kasir yang dipilih
   function prefillKasirDariRiwayat() {
     const tglIndo = isoToIndo(document.getElementById('coinTanggal').value);
     const kasir = document.getElementById('pilihKasir').value;
     document.getElementById('labelKasirPreview').textContent = kasir;
 
     const found = cachedRecentCoins.find(r => r.tanggal === tglIndo && r.kasir.toUpperCase() === kasir);
-    if (found && Number(found.awal) > 0) {
-      document.getElementById('kasirAwal').value = Number(found.awal);
+    if (found) {
+      document.getElementById('kasirAwal').value = Number(found.awal) || 0;
       document.getElementById('kasirTerjual').value = Number(found.terjual) || '';
       document.getElementById('kasirFisik').value = Number(found.fisik) || '';
+    } else {
+      document.getElementById('kasirAwal').value = 0;
+      document.getElementById('kasirTerjual').value = '';
+      document.getElementById('kasirFisik').value = '';
     }
     hitungOtomatis();
+  }
+
+  // Jika koin awal untuk tanggal & kasir tersebut sudah pernah diinput, tampilkan nilainya
+  function prefillAwalKasir() {
+    const tglIndo = isoToIndo(document.getElementById('besokTanggal').value);
+    const kasir = document.getElementById('besokPilihKasir').value;
+    const found = cachedRecentCoins.find(r => r.tanggal === tglIndo && r.kasir.toUpperCase() === kasir);
+    document.getElementById('besokAwalNilai').value = found ? (Number(found.awal) || '') : '';
   }
 
   function hitungOtomatis() {
@@ -469,8 +489,11 @@
 
   async function submitAwalBesok() {
     const tanggal = document.getElementById('besokTanggal').value;
-    if (!tanggal) {
-      showAlert('Harap pilih Tanggal Berikutnya terlebih dahulu.', true);
+    const kasir = document.getElementById('besokPilihKasir').value;
+    const nilaiAwal = document.getElementById('besokAwalNilai').value;
+
+    if (!tanggal || nilaiAwal === '') {
+      showAlert('Harap pilih Tanggal, Kasir, dan isi Jumlah Koin Awal terlebih dahulu.', true);
       return;
     }
 
@@ -485,9 +508,9 @@
         body: JSON.stringify({
           action: 'simpanAwalBesok',
           tanggal: tanggal,
-          harga: document.getElementById('coinHarga').value,
-          awalRisna: document.getElementById('besokAwalRisna').value,
-          awalRiska: document.getElementById('besokAwalRiska').value
+          kasir: kasir,
+          awal: Number(nilaiAwal),
+          harga: document.getElementById('coinHarga').value
         })
       });
       const res = await response.json();
@@ -499,7 +522,7 @@
       showAlert('Gagal menyimpan koin awal: ' + err.message, true);
     } finally {
       btn.disabled = false;
-      btn.textContent = 'Simpan Koin Awal Tanggal Berikutnya';
+      btn.textContent = 'Simpan Koin Awal Kasir';
     }
   }
 
